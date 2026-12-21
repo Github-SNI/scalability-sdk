@@ -363,8 +363,25 @@
     }
 
     // --- Virtual page view (auto-fire) ---
+    // The page view must carry visit_id, and on a first page the visit is
+    // still being registered when this script runs. Fire as soon as the id is
+    // known: at once when the cookie already has it, else when the core SDK
+    // announces the visit. A short timeout and pagehide keep the page view
+    // from being lost when the visit is skipped, blocked or slow.
     var pageType = window.location.pathname === '/' ? 'home' : window.location.pathname.replace(/^\//, '').split('/')[0];
-    window.GAEvents.pageView({ page_type: pageType });
+    var pageViewFired = false;
+    var firePageView = function() {
+      if (pageViewFired) return;
+      pageViewFired = true;
+      window.GAEvents.pageView({ page_type: pageType });
+    };
+    if (cookieData().visit_id || features.visits === false) {
+      firePageView();
+    } else {
+      window.addEventListener('scale:visit-registered', firePageView, { once: true });
+      window.addEventListener('pagehide', firePageView, { once: true });
+      setTimeout(firePageView, 2500);
+    }
 
   } // end analyticsEnabled
 
